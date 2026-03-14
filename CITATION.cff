@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "DerivativeOperator"
+message: "If you use this package in research, please cite it using this metadata."
+type: software
+authors:
+  - family-names: "Ren"
+    given-names: "Huilong"
+    affiliation: "Tongji University"
+    email: "hlren@tongji.edu.cn"
+version: "0.1.0"
+date-released: "2026-03-14"
+license: "MIT"
+keywords:
+  - PDE
+  - operator algebra
+  - symbolic computing
+  - Wolfram Language
+  - weak form

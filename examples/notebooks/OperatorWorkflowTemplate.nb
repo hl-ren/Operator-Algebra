@@ -1,0 +1,26 @@
+Notebook[{
+Cell["DerivativeOperator Workflow Template", "Title"],
+
+Cell["Load Package", "Section"],
+Cell["Evaluate this cell first.", "Text"],
+Cell["pkgPath = SelectFirst[{\n  FileNameJoin[{NotebookDirectory[], \"src\", \"DerivativeOperators.wl\"}],\n  FileNameJoin[{ParentDirectory[NotebookDirectory[]], \"src\", \"DerivativeOperators.wl\"}],\n  FileNameJoin[{ParentDirectory[ParentDirectory[NotebookDirectory[]]], \"src\", \"DerivativeOperators.wl\"}]\n}, FileExistsQ, Missing[\"NotFound\"]];\nIf[pkgPath === Missing[\"NotFound\"],\n  Print[\"Package not found. Open notebook inside repository.\"],\n  Get[pkgPath];\n  repoRoot = DirectoryName[DirectoryName[pkgPath]];\n  tmpDir = FileNameJoin[{repoRoot, \"tests\", \"tmp\"}];\n  Print[\"Loaded: \" <> pkgPath];\n];", "Input"],
+
+Cell["Fluid", "Section"],
+Cell["Stokes/Navier-Stokes style strong form + weak-form integrand.", "Text"],
+Cell["nu = Symbol[\"nu\"]; rho = Symbol[\"rho\"];\nu = {u1[x, y], u2[x, y]}; p = p[x, y];\nw = {w1[x, y], w2[x, y]}; q = q[x, y];\nf = {f1[x, y], f2[x, y]};\nstokesOp = {{-nu (dOp[x, x] + dOp[y, y]), 0, dOp[x]}, {0, -nu (dOp[x, x] + dOp[y, y]), dOp[y]}, {dOp[x], dOp[y], 0}};\nstokesStrongLinear = DotOp[stokesOp, {u[[1]], u[[2]], p}] - {f[[1]], f[[2]], 0};\nconvTerm = {rho (u[[1]] D[u[[1]], x] + u[[2]] D[u[[1]], y]), rho (u[[1]] D[u[[2]], x] + u[[2]] D[u[[2]], y]), 0};\nfluidStrong = stokesStrongLinear + convTerm;\nfluidWeakIntegrand = WeakIntegrand[w, stokesOp[[1 ;; 2, 1 ;; 3]], {u[[1]], u[[2]], p}] + q (D[u[[1]], x] + D[u[[2]], y]) - w.f;\nfluidWeak = Inactive[Integrate][fluidWeakIntegrand, {x, 0, 1}, {y, 0, 1}];\n{fluidStrong, fluidWeak}", "Input"],
+
+Cell["Electromagnetic", "Section"],
+Cell["Faraday + Gauss + Vector Helmholtz style forms.", "Text"],
+Cell["eps0 = Symbol[\"eps0\"]; mu0 = Symbol[\"mu0\"]; omega = Symbol[\"omega\"];\nJ = {Jx[x, y, t], Jy[x, y, t], Jz[x, y, t]};\nemStrongFaraday = {dOp[y][Ez[x, y, t]] - dOp[t][Bx[x, y, t]], -dOp[x][Ez[x, y, t]] - dOp[t][By[x, y, t]], dOp[x][Ey[x, y, t]] - dOp[y][Ex[x, y, t]] + dOp[t][Bz[x, y, t]]};\nemGauss = dOp[x][Ex[x, y, t]] + dOp[y][Ey[x, y, t]] - rhoe[x, y, t]/eps0;\nemHelmholtz = {-(dOp[x, x] + dOp[y, y])[Ex[x, y, t]] - omega^2 mu0 eps0 Ex[x, y, t] - J[[1]], -(dOp[x, x] + dOp[y, y])[Ey[x, y, t]] - omega^2 mu0 eps0 Ey[x, y, t] - J[[2]], -(dOp[x, x] + dOp[y, y])[Ez[x, y, t]] - omega^2 mu0 eps0 Ez[x, y, t] - J[[3]]};\nvE = {v1[x, y], v2[x, y], v3[x, y]};\nemWeakIntegrand = vE.emHelmholtz;\nemWeak = Inactive[Integrate][emWeakIntegrand, {x, 0, 1}, {y, 0, 1}];\n{emStrongFaraday, emGauss, emHelmholtz, emWeak}", "Input"],
+
+Cell["Weak Form Assembly", "Section"],
+Cell["Matrix/operator assembly examples, including tensor elasticity integrand.", "Text"],
+Cell["L = {{dOp[x], 2}, {0, dOp[y]}};\nuv = {u1[x, y], u2[x, y]};\nwv = {w1[x, y], w2[x, y]};\nbilinear = BilinearOp[wv, L, uv];\nCiso = Table[lambda KroneckerDelta[i, j] KroneckerDelta[k, l] + mu (KroneckerDelta[i, k] KroneckerDelta[j, l] + KroneckerDelta[i, l] KroneckerDelta[j, k]), {i, 1, 2}, {j, 1, 2}, {k, 1, 2}, {l, 1, 2}];\nelasticIntegrand = ElasticBilinear2D[wv, uv, Ciso, {x, y}];\n{bilinear, elasticIntegrand}", "Input"],
+
+Cell["Export Report", "Section"],
+Cell["Export original operator/result TeX and strong/weak-form TeX files.", "Text"],
+Cell["opExample = a[x] dOp[x] + b[x];\noperandExample = u[x];\nreportFile = FileNameJoin[{tmpDir, \"notebook_operation_report.tex\"}];\nExportOperationTeX[reportFile, opExample, operandExample];\n\nfluidTexFile = FileNameJoin[{tmpDir, \"notebook_fluid_forms.tex\"}];\nfluidTexText = StringRiffle[{\"\\\\section*{Fluid Equations}\", \"\\\\subsection*{Strong Form}\", \"\\\\[\" <> ToTeXString[fluidStrong] <> \"\\\\]\", \"\\\\subsection*{Weak Form}\", \"\\\\[\" <> ToTeXString[fluidWeak] <> \"\\\\]\"}, \"\\n\"];\nExport[fluidTexFile, fluidTexText, \"String\"];\n\nemTexFile = FileNameJoin[{tmpDir, \"notebook_em_forms.tex\"}];\nemTexText = StringRiffle[{\"\\\\section*{Electromagnetic Equations}\", \"\\\\subsection*{Strong Form}\", \"\\\\[\" <> ToTeXString[{emStrongFaraday, emGauss, emHelmholtz}] <> \"\\\\]\", \"\\\\subsection*{Weak Form}\", \"\\\\[\" <> ToTeXString[emWeak] <> \"\\\\]\"}, \"\\n\"];\nExport[emTexFile, emTexText, \"String\"];\n\n{reportFile, fluidTexFile, emTexFile}", "Input"]
+},
+WindowTitle -> "DerivativeOperator Template",
+StyleDefinitions -> "Default.nb"
+]
